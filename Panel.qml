@@ -18,10 +18,19 @@ Panel {
   readonly property string configDir: Quickshell.env("HOME") + "/.config/kitty"
   readonly property string mainConfigPath: configDir + "/kitty.conf"
   readonly property string liveConfigPath: configDir + "/kitty-live.conf"
+  readonly property string hyprConfigDir: Quickshell.env("HOME") + "/.config/hypr"
+  readonly property string hyprLiveConfigPath: hyprConfigDir + "/kitty-live-config.lua"
+  readonly property string hyprMainConfigPath: hyprConfigDir + "/hyprland.lua"
   readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR") || ("/run/user/" + Quickshell.env("UID"))
 
   property real opacityValue: 0.5
   property int blurValue: 0
+  property real compositorActiveOpacity: 1.0
+  property real compositorInactiveOpacity: 1.0
+  property bool compositorBypass: true
+  property bool compositorBlur: true
+  property var kittyWindowAddresses: []
+  property var hyprCommandQueue: []
   property real fontValue: 9
   property int paddingValue: 14
   property int marginValue: 0
@@ -46,6 +55,7 @@ Panel {
     if (!socketScan.running) socketScan.running = true
     if (fontOptions.length === 0 && !fontScan.running) fontScan.running = true
     if (!initialized && !refreshProcess.running) refreshProcess.running = true
+    if (!hyprClientScan.running) hyprClientScan.running = true
   }
   function close() { controller.hide() }
   function toggle() { opened ? close() : open() }
@@ -55,6 +65,46 @@ Panel {
     pendingApply = true
     pendingKey = key
     applyTimer.restart()
+  }
+
+  function scheduleCompositorApply() {
+    if (loading) return
+    compositorApplyTimer.restart()
+  }
+
+  function applyCompositor() {
+    if (kittyWindowAddresses.length === 0) {
+      if (!hyprClientScan.running) hyprClientScan.running = true
+      return
+    }
+    var active = compositorBypass ? "1.0" : compositorActiveOpacity.toFixed(2)
+    var inactive = compositorBypass ? "1.0" : compositorInactiveOpacity.toFixed(2)
+    var next = hyprCommandQueue.slice()
+    for (var i = 0; i < kittyWindowAddresses.length; i++) {
+      var target = "address:" + kittyWindowAddresses[i]
+      next.push(hyprSetPropArgs(target, "opacity_override", "false"))
+      next.push(hyprSetPropArgs(target, "opacity_inactive_override", "false"))
+      next.push(hyprSetPropArgs(target, "opacity", active))
+      next.push(hyprSetPropArgs(target, "opacity_inactive", inactive))
+      next.push(hyprSetPropArgs(target, "no_blur", compositorBlur ? "false" : "true"))
+    }
+    hyprCommandQueue = next
+    runNextHyprCommand()
+    statusText = "Applying compositor settings…"
+  }
+
+  function hyprSetPropArgs(target, prop, value) {
+    var expression = "hl.dsp.window.set_prop({ window = \"" + target
+      + "\", prop = \"" + prop + "\", value = \"" + value + "\" })"
+    return ["hyprctl", "dispatch", expression]
+  }
+
+  function runNextHyprCommand() {
+    if (hyprProcess.running || hyprCommandQueue.length === 0) return
+    var next = hyprCommandQueue.slice()
+    hyprProcess.command = next.shift()
+    hyprCommandQueue = next
+    hyprProcess.running = true
   }
 
   function startApply() {
@@ -130,7 +180,7 @@ Panel {
   }
 
   function writeSettings() {
-    var body = "# Managed by the Omarchy Kitty Appearance plugin.\n"
+    var body = "# Managed by the Kitty Live Appearance plugin.\n"
       + "background_opacity " + opacityValue.toFixed(2) + "\n"
       + "dynamic_background_opacity yes\n"
       + "background_blur " + blurValue + "\n"
@@ -143,8 +193,26 @@ Panel {
     var main = mainConfigFile.text() || ""
     if (main.split("\n").indexOf("include kitty-live.conf") < 0)
       mainConfigFile.setText(main.replace(/\s*$/, "") + "\n\n# Live appearance overrides\ninclude kitty-live.conf\n")
+    writeHyprSettings()
     applyAll()
-    statusText = "Saved to kitty-live.conf"
+    statusText = "Kitty and compositor settings saved"
+  }
+
+  function writeHyprSettings() {
+    var active = compositorBypass ? "1.0" : compositorActiveOpacity.toFixed(2)
+    var inactive = compositorBypass ? "1.0" : compositorInactiveOpacity.toFixed(2)
+    var body = "-- Managed by Kitty Live Appearance.\n"
+      + "hl.window_rule({\n"
+      + "  name = \"kitty-live-config\",\n"
+      + "  match = { class = \"kitty\" },\n"
+      + "  opacity = \"" + active + " " + inactive + "\",\n"
+      + "  blur = " + (compositorBlur ? "true" : "false") + ",\n"
+      + "})\n"
+    hyprLiveConfigFile.setText(body)
+    var main = hyprMainConfigFile.text() || ""
+    var includeLine = "require(\"hypr.kitty-live-config\")"
+    if (main.indexOf(includeLine) < 0)
+      hyprMainConfigFile.setText(main.replace(/\s*$/, "") + "\n\n-- Kitty Live Appearance compositor overrides\n" + includeLine + "\n")
   }
 
   function loadValues(text) {
@@ -175,12 +243,48 @@ Panel {
     onTriggered: root.startApply()
   }
 
+  Timer {
+    id: compositorApplyTimer
+    interval: 55
+    repeat: false
+    onTriggered: root.applyCompositor()
+  }
+
   Process {
     id: refreshProcess
     command: ["kitty", "+runpy", "import json; from kitty.config import load_config; o=load_config('" + root.mainConfigPath + "'); print(json.dumps({'opacity':o.background_opacity,'blur':o.background_blur,'font':o.font_size,'padding':o.window_padding_width.left,'margin':o.window_margin_width.left,'background':f'#{int(o.background):06x}','fontFamily':o.font_family.created_from_string}))"]
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.loadValues(text)
+    }
+  }
+
+  Process {
+    id: hyprClientScan
+    command: ["hyprctl", "clients", "-j"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var clients = JSON.parse(text)
+          var addresses = []
+          for (var i = 0; i < clients.length; i++)
+            if (String(clients[i].class).toLowerCase() === "kitty") addresses.push(clients[i].address)
+          root.kittyWindowAddresses = addresses
+          if (addresses.length > 0 && root.compositorApplyTimer.running === false) root.applyCompositor()
+        } catch (e) {
+          root.statusText = "Could not read Hyprland windows"
+        }
+      }
+    }
+  }
+
+  Process {
+    id: hyprProcess
+    onExited: function(exitCode) {
+      if (exitCode !== 0) root.statusText = "Hyprland control failed"
+      if (root.hyprCommandQueue.length > 0) root.runNextHyprCommand()
+      else if (exitCode === 0) root.statusText = "Compositor settings applied"
     }
   }
 
@@ -260,6 +364,8 @@ Panel {
 
   FileView { id: mainConfigFile; path: root.mainConfigPath; atomicWrites: true; printErrors: false }
   FileView { id: liveConfigFile; path: root.liveConfigPath; atomicWrites: true; printErrors: false }
+  FileView { id: hyprMainConfigFile; path: root.hyprMainConfigPath; atomicWrites: true; printErrors: false }
+  FileView { id: hyprLiveConfigFile; path: root.hyprLiveConfigPath; atomicWrites: true; printErrors: false }
 
   KeyboardPanel {
     id: panel
@@ -279,7 +385,7 @@ Panel {
       Row {
         width: parent.width
         Text {
-          text: "Kitty Live Config"
+          text: "Kitty Live Appearance"
           color: root.foreground
           font.family: root.fontFamily
           font.pixelSize: Style.font.title
@@ -488,6 +594,90 @@ Panel {
         }
       }
 
+      Rectangle {
+        width: parent.width
+        height: 1
+        color: Color.muted
+        opacity: 0.35
+      }
+
+      Row {
+        width: parent.width
+        Text {
+          text: "Use compositor opacity"
+          color: root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.body
+          font.bold: true
+        }
+        Item { width: parent.width - parent.children[0].implicitWidth - bypassSwitch.width; height: 1 }
+        ToggleSwitch {
+          id: bypassSwitch
+          checked: !root.compositorBypass
+          onToggled: {
+            root.compositorBypass = !root.compositorBypass
+            root.scheduleCompositorApply()
+          }
+        }
+      }
+
+      Text {
+        width: parent.width
+        text: root.compositorBypass ? "Off — Kitty owns transparency" : "On — Hyprland also changes window opacity"
+        color: Color.muted
+        font.family: root.fontFamily
+        font.pixelSize: Style.font.caption
+      }
+
+      Repeater {
+        model: [
+          { label: "Active window opacity", key: "active" },
+          { label: "Inactive window opacity", key: "inactive" }
+        ]
+        Column {
+          required property var modelData
+          width: parent.width
+          spacing: Style.space(5)
+          opacity: root.compositorBypass ? 0.45 : 1.0
+          Row {
+            width: parent.width
+            Text { text: modelData.label; color: root.foreground; font.family: root.fontFamily; font.pixelSize: Style.font.body }
+            Item { width: parent.width - parent.children[0].implicitWidth - compositorValue.width; height: 1 }
+            Text {
+              id: compositorValue
+              text: (modelData.key === "active" ? root.compositorActiveOpacity : root.compositorInactiveOpacity).toFixed(2)
+              color: Color.muted; font.family: root.fontFamily; font.pixelSize: Style.font.body
+            }
+          }
+          PanelSlider {
+            width: parent.width
+            bar: root.bar
+            enabled: !root.compositorBypass
+            minimum: 0.2; maximum: 1.0; step: 0.01
+            value: modelData.key === "active" ? root.compositorActiveOpacity : root.compositorInactiveOpacity
+            onMoved: function(v) {
+              if (modelData.key === "active") root.compositorActiveOpacity = v
+              else root.compositorInactiveOpacity = v
+              root.scheduleCompositorApply()
+            }
+          }
+        }
+      }
+
+      Row {
+        width: parent.width
+        Text { text: "Compositor blur"; color: root.foreground; font.family: root.fontFamily; font.pixelSize: Style.font.body }
+        Item { width: parent.width - parent.children[0].implicitWidth - blurSwitch.width; height: 1 }
+        ToggleSwitch {
+          id: blurSwitch
+          checked: root.compositorBlur
+          onToggled: {
+            root.compositorBlur = !root.compositorBlur
+            root.scheduleCompositorApply()
+          }
+        }
+      }
+
       Text {
         width: parent.width
         text: root.statusText
@@ -506,7 +696,10 @@ Panel {
           onClicked: {
             root.opacityValue = 0.5; root.blurValue = 0; root.fontValue = 9
             root.paddingValue = 14; root.marginValue = 0
+            root.compositorActiveOpacity = 1.0; root.compositorInactiveOpacity = 1.0
+            root.compositorBypass = true; root.compositorBlur = true
             root.applyAll()
+            root.applyCompositor()
           }
         }
         Button {

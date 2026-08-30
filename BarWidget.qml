@@ -55,7 +55,7 @@ BarWidget {
     bar: root.bar
     active: root.opened
     text: "󰄛"
-    tooltipText: "Kitty Live Config"
+    tooltipText: "Kitty Live Appearance"
     onPressed: root.togglePanel()
   }
 }

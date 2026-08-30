@@ -1,18 +1,18 @@
 {
   "schemaVersion": 1,
   "id": "io.github.adamritter.kitty-live-config",
-  "name": "Kitty Live Config",
-  "version": "1.0.0",
+  "name": "Kitty Live Appearance",
+  "version": "1.1.0",
   "author": "Adam Ritter",
   "license": "MIT",
-  "description": "Tune Kitty colors, opacity, blur, fonts and spacing live from the Omarchy bar.",
+  "description": "Tune Kitty and its Hyprland compositor appearance live from the Omarchy bar.",
   "kinds": ["bar-widget"],
   "activation": "on-demand",
   "entryPoints": {
     "barWidget": "BarWidget.qml"
   },
   "barWidget": {
-    "displayName": "Kitty Live Config",
+    "displayName": "Kitty Live Appearance",
     "description": "Open a panel with live Kitty appearance controls.",
     "category": "Utilities",
     "allowMultiple": false,
