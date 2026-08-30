@@ -11,6 +11,7 @@ A native Omarchy bar plugin for tuning Kitty's appearance while it is running.
 - Exact live Hyprland active/inactive window opacity using `override`, theme-opacity bypass, and compositor blur
 - Persistent overrides stored separately in `~/.config/kitty/kitty-live.conf`
 - Controls every running Omarchy-managed Kitty instance
+- Recognizes Kitty-based Omarchy Codex windows with their custom `org.omarchy.codex` class
 
 ## Requirements
 

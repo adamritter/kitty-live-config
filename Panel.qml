@@ -99,6 +99,11 @@ Panel {
     return ["hyprctl", "dispatch", expression]
   }
 
+  function isKittyClient(client) {
+    var appClass = String(client.class).toLowerCase()
+    return appClass === "kitty" || appClass === "org.omarchy.codex"
+  }
+
   function runNextHyprCommand() {
     if (hyprProcess.running || hyprCommandQueue.length === 0) return
     var next = hyprCommandQueue.slice()
@@ -204,7 +209,7 @@ Panel {
     var body = "-- Managed by Kitty Live Appearance.\n"
       + "hl.window_rule({\n"
       + "  name = \"kitty-live-config\",\n"
-      + "  match = { class = \"kitty\" },\n"
+      + "  match = { class = \"^(kitty|org[.]omarchy[.]codex)$\" },\n"
       + "  opacity = \"" + active + " override " + inactive + " override\",\n"
       + "  blur = " + (compositorBlur ? "true" : "false") + ",\n"
       + "})\n"
@@ -269,7 +274,7 @@ Panel {
           var clients = JSON.parse(text)
           var addresses = []
           for (var i = 0; i < clients.length; i++)
-            if (String(clients[i].class).toLowerCase() === "kitty") addresses.push(clients[i].address)
+            if (root.isKittyClient(clients[i])) addresses.push(clients[i].address)
           root.kittyWindowAddresses = addresses
           if (addresses.length > 0 && root.compositorApplyTimer.running === false) root.applyCompositor()
         } catch (e) {
