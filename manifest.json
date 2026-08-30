@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.adamritter.kitty-live-config",
+  "name": "Kitty Live Config",
+  "version": "1.0.0",
+  "author": "Adam Ritter",
+  "license": "MIT",
+  "description": "Tune Kitty colors, opacity, blur, fonts and spacing live from the Omarchy bar.",
+  "kinds": ["bar-widget"],
+  "activation": "on-demand",
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Kitty Live Config",
+    "description": "Open a panel with live Kitty appearance controls.",
+    "category": "Utilities",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

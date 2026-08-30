@@ -1,0 +1,56 @@
+# Kitty Live Config
+
+A native Omarchy bar plugin for tuning Kitty's appearance while it is running.
+
+## Features
+
+- Live background color picker with saturation/value field and hue slider
+- Background opacity and Wayland blur controls
+- Searchable, terminal-safe font family picker and font size control
+- Live window padding and margin controls
+- Persistent overrides stored separately in `~/.config/kitty/kitty-live.conf`
+- Controls every running Omarchy-managed Kitty instance
+
+## Requirements
+
+- Omarchy Quattro with the shell plugin system
+- Kitty terminal emulator with remote control enabled
+- Fontconfig (`fc-list`)
+
+Your Kitty configuration must allow remote control and expose Omarchy sockets:
+
+```conf
+allow_remote_control yes
+dynamic_background_opacity yes
+listen_on unix:${XDG_RUNTIME_DIR}/omarchy-kitty-{kitty_pid}
+```
+
+## Install
+
+```bash
+omarchy plugin add https://github.com/adamritter/kitty-live-config.git --enable
+```
+
+Click the cat icon in the Omarchy bar. Changes are applied immediately. Select
+**Save** to create `~/.config/kitty/kitty-live.conf` and include it from your
+main Kitty configuration.
+
+## Remove
+
+```bash
+omarchy plugin remove io.github.adamritter.kitty-live-config
+```
+
+Removing the plugin does not delete `~/.config/kitty/kitty-live.conf` or its
+include line. Remove those manually if you no longer want the saved overrides.
+
+## External commands
+
+The plugin invokes Kitty's official `kitten` remote-control client, `kitty
++runpy` to read the effective configuration, `fc-list` to discover suitable
+monospace fonts, and `find` to discover Omarchy-managed Kitty sockets. It does
+not use a shell script.
+
+## License
+
+MIT
