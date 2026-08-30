@@ -82,8 +82,8 @@ Panel {
     var next = hyprCommandQueue.slice()
     for (var i = 0; i < kittyWindowAddresses.length; i++) {
       var target = "address:" + kittyWindowAddresses[i]
-      next.push(hyprSetPropArgs(target, "opacity_override", "false"))
-      next.push(hyprSetPropArgs(target, "opacity_inactive_override", "false"))
+      next.push(hyprSetPropArgs(target, "opacity_override", "true"))
+      next.push(hyprSetPropArgs(target, "opacity_inactive_override", "true"))
       next.push(hyprSetPropArgs(target, "opacity", active))
       next.push(hyprSetPropArgs(target, "opacity_inactive", inactive))
       next.push(hyprSetPropArgs(target, "no_blur", compositorBlur ? "false" : "true"))
@@ -205,7 +205,7 @@ Panel {
       + "hl.window_rule({\n"
       + "  name = \"kitty-live-config\",\n"
       + "  match = { class = \"kitty\" },\n"
-      + "  opacity = \"" + active + " " + inactive + "\",\n"
+      + "  opacity = \"" + active + " override " + inactive + " override\",\n"
       + "  blur = " + (compositorBlur ? "true" : "false") + ",\n"
       + "})\n"
     hyprLiveConfigFile.setText(body)

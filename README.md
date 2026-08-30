@@ -8,7 +8,7 @@ A native Omarchy bar plugin for tuning Kitty's appearance while it is running.
 - Background opacity and Wayland blur controls
 - Searchable, terminal-safe font family picker and font size control
 - Live window padding and margin controls
-- Live Hyprland active/inactive window opacity, theme-opacity bypass, and compositor blur
+- Exact live Hyprland active/inactive window opacity using `override`, theme-opacity bypass, and compositor blur
 - Persistent overrides stored separately in `~/.config/kitty/kitty-live.conf`
 - Controls every running Omarchy-managed Kitty instance
 

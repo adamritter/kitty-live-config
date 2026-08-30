@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.adamritter.kitty-live-config",
   "name": "Kitty Live Appearance",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "Adam Ritter",
   "license": "MIT",
   "description": "Tune Kitty and its Hyprland compositor appearance live from the Omarchy bar.",
